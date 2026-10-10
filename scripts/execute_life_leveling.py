@@ -37,37 +37,90 @@ if sys.platform == "win32":
         pass
 
 
-# 생활 스킬군별 최단시간 1차 가공물 및 핵심 원자재 매핑
+# 생활 스킬군별 최단시간 1차 가공물 및 핵심 원자재 매핑 (프록시 무한 채집 지원)
 SKILL_PRESETS = {
+    "무기제작": {
+        "altering_targets": ["철괴(철 광석)", "목재", "강철괴", "합금강괴"],
+        "raw_materials": ["철 광석", "통나무", "석탄"],
+        "proxy_gatherings": {
+            "철 광석": ["돌멩이", "황금 부스러기"],
+            "통나무": ["장수풍뎅이", "나무 진액", "황금 풍뎅이"]
+        },
+        "crafting_keywords": ["숏소드", "플랫 대거", "라이트 너클", "샤프 듀얼소드", "숏보우", "못"]
+    },
+    "중갑제작": {
+        "altering_targets": ["철괴(철 광석)", "가죽", "옷감", "강철괴"],
+        "raw_materials": ["철 광석", "생가죽", "양털"],
+        "proxy_gatherings": {
+            "철 광석": ["돌멩이", "황금 부스러기"],
+            "양털": ["황금 양털", "상급 양털"]
+        },
+        "crafting_keywords": ["비늘 갑옷 투구", "비늘 갑옷 신발", "비늘 갑옷 상의", "비늘 갑옷 장갑", "비늘 갑옷 하의", "체인 메일"]
+    },
+    "경갑제작": {
+        "altering_targets": ["가죽", "옷감", "실크", "가죽+"],
+        "raw_materials": ["생가죽", "양털", "거미줄"],
+        "proxy_gatherings": {
+            "양털": ["황금 양털", "상급 양털"],
+            "거미줄": ["황금 거미줄", "최상급 거미줄"]
+        },
+        "crafting_keywords": ["가죽 갑옷 투구", "가죽 갑옷 신발", "가죽 갑옷 상의", "가죽 갑옷 하의", "가죽 갑옷 장갑", "두꺼운 가죽 갑옷"]
+    },
     "목공": {
         "altering_targets": ["목재", "목재+"],
         "raw_materials": ["통나무", "나뭇가지", "굵은 나뭇가지"],
+        "proxy_gatherings": {
+            "통나무": ["장수풍뎅이", "나무 진액", "황금 풍뎅이"]
+        },
         "crafting_keywords": ["캠프파이어 키트", "목공", "나무"]
     },
     "대장": {
         "altering_targets": ["철괴(철 광석)", "철괴(광석)", "강철괴"],
         "raw_materials": ["철 광석", "광석", "석탄"],
+        "proxy_gatherings": {
+            "철 광석": ["돌멩이", "황금 부스러기"],
+            "광석": ["돌멩이"]
+        },
         "crafting_keywords": ["못", "숏소드", "대거"]
     },
     "방직": {
         "altering_targets": ["실", "옷감", "식물 섬유", "가죽", "옷감+"],
         "raw_materials": ["양털", "거미줄", "식물 섬유", "생가죽"],
+        "proxy_gatherings": {
+            "양털": ["황금 양털", "상급 양털"],
+            "거미줄": ["황금 거미줄", "최상급 거미줄"]
+        },
         "crafting_keywords": ["붕대", "장갑", "로브"]
     },
     "약품": {
         "altering_targets": ["새록 버섯 진액", "튼튼 버섯 가루", "숨숨꽃 가루", "마력 기폭제"],
         "raw_materials": ["새록 버섯", "튼튼 버섯", "숨숨꽃", "베이스 허브", "마나 허브"],
+        "proxy_gatherings": {
+            "베이스 허브": ["황금 네잎클로버", "네잎클로버"],
+            "새록 버섯": ["황금 이끼", "새록 버섯 포자"],
+            "튼튼 버섯": ["황금 이끼", "튼튼 버섯 포자"]
+        },
         "crafting_keywords": ["회복 물약", "생명력 포션", "비약"]
     },
     "요리": {
         "altering_targets": ["물에 불린 쌀", "물에 불린 콩", "마요네즈", "밀가루"],
         "raw_materials": ["쌀", "콩", "밀", "달걀", "우유"],
+        "proxy_gatherings": {
+            "밀": ["황금 줄기", "긴 줄기"],
+            "달걀": ["황금 달걀"],
+            "감자": ["황금 부스러기", "묵직한 감자"]
+        },
         "crafting_keywords": ["밥", "두부", "음식"]
     },
     "균형": {
         "altering_targets": ["목재", "철괴(철 광석)", "옷감", "새록 버섯 진액"],
         "raw_materials": ["통나무", "철 광석", "양털", "새록 버섯"],
-        "crafting_keywords": ["캠프파이어 키트", "못", "붕대"]
+        "proxy_gatherings": {
+            "통나무": ["장수풍뎅이", "나무 진액"],
+            "철 광석": ["돌멩이"],
+            "양털": ["황금 양털"]
+        },
+        "crafting_keywords": ["캠프파이어 키트", "못", "붕대", "숏소드", "비늘 갑옷 투구"]
     }
 }
 
@@ -151,28 +204,28 @@ def stop_action(cli_path, data_dir="data"):
     return run_cli_cmd(cli_path, "stop_action", data_dir=data_dir)
 
 
-def check_preconditions(cli_path, data_dir):
+def check_preconditions(cli_path, data_dir, auto_collect=True):
     """사전 조건 점검: 연결 상태, 대기열, 인벤토리 무게, 도구"""
-    print("=" * 70)
-    print("=== [1단계: 사전 조건 및 환경 점검] ===")
-    print("=" * 70)
+    print("=" * 70, flush=True)
+    print("=== [1단계: 사전 조건 및 환경 점검] ===", flush=True)
+    print("=" * 70, flush=True)
 
     # 1. 파이프 연결 확인
     st = run_cli_cmd(cli_path, "status", data_dir=data_dir)
     if st.get("pipe") != "connected":
-        print(f"[오류] 게임 클라이언트와 연결되어 있지 않습니다: {st}", file=sys.stderr)
+        print(f"[오류] 게임 클라이언트와 연결되어 있지 않습니다: {st}", file=sys.stderr, flush=True)
         return False
 
-    print("[+] CLI 파이프 정상 연결 확인 (pipe: connected)")
+    print("[+] CLI 파이프 정상 연결 확인 (pipe: connected)", flush=True)
 
     # 2. 인벤토리 무게 점검
     inv = run_cli_cmd(cli_path, "get_inventory", data_dir=data_dir)
     cur_w = inv.get("CurrentInventoryWeightAsDecimal", 0)
     max_w = inv.get("MaxInventoryWeightAsDecimal", 2090)
     ratio = (cur_w / max_w * 100) if max_w > 0 else 0
-    print(f"[+] 인벤토리 무게: {cur_w:.1f} / {max_w:.1f} ({ratio:.1f}%)")
+    print(f"[+] 인벤토리 무게: {cur_w:.1f} / {max_w:.1f} ({ratio:.1f}%)", flush=True)
     if ratio >= 95.0:
-        print("[경고] 인벤토리 무게가 95% 이상으로 너무 꽉 차 있습니다. 정리가 필요합니다.", file=sys.stderr)
+        print("[경고] 인벤토리 무게가 95% 이상으로 너무 꽉 차 있습니다. 정리가 필요합니다.", file=sys.stderr, flush=True)
 
     # 3. 가공 대기열 사전 점검 및 완료 작업물 수령
     works_data = run_cli_cmd(cli_path, "get_altering_works", data_dir=data_dir)
@@ -180,19 +233,22 @@ def check_preconditions(cli_path, data_dir):
     completed_works = [w for w in works if w.get("IsCompleted") or w.get("State") == "Completed"]
 
     if completed_works:
-        print(f"[*] 사전 정리: 완료된 기존 가공 작업물 {len(completed_works)}건 자동 수령 중...")
-        for w in completed_works:
-            name = w.get("DisplayName", "")
-            run_cli_cmd(cli_path, "complete_altering_work", {"displayName": name}, data_dir=data_dir)
-            time.sleep(0.5)
+        if auto_collect:
+            print(f"[*] 사전 정리: 완료된 기존 가공 작업물 {len(completed_works)}건 자동 수령 중...", flush=True)
+            for w in completed_works:
+                name = w.get("DisplayName", "")
+                run_cli_cmd(cli_path, "complete_altering_work", {"displayName": name}, data_dir=data_dir)
+                time.sleep(0.5)
+        else:
+            print(f"[+] 수령 가능한 가공 완료 작업물: {len(completed_works)}건 대기 중 (실행 시 자동 수령)", flush=True)
 
     # 잔여 작업 중 장시간(10분 초과) 작업 점검
     works_data = run_cli_cmd(cli_path, "get_altering_works", data_dir=data_dir)
     works = works_data.get("works", [])
     long_works = [w for w in works if w.get("RemainingSeconds", 0) > 600]
-    print(f"[+] 현재 가공 슬롯 사용량: 총 {len(works)}건 (10분 초과 장기 작업: {len(long_works)}건)")
+    print(f"[+] 현재 가공 슬롯 사용량: 총 {len(works)}건 (10분 초과 장기 작업: {len(long_works)}건)", flush=True)
     if len(works) >= 6:
-        print("[안내] 가공 대기열 슬롯이 거의 꽉 차 있습니다. 시작 전 인게임에서 대기열을 비워두는 것을 권장합니다.")
+        print("[안내] 가공 대기열 슬롯이 거의 꽉 차 있습니다. 시작 전 인게임에서 대기열을 비워두는 것을 권장합니다.", flush=True)
 
     return True
 
@@ -253,47 +309,79 @@ def register_shortest_altering(cli_path, data_dir, target_alter_names, session_s
     return registered
 
 
-def execute_linked_crafting(cli_path, data_dir, keywords, session_stats):
-    """연계 제작 가능한 기초 레시피 실행"""
+def execute_linked_crafting(cli_path, data_dir, keywords, session_stats, max_crafts=3):
+    """연계 제작 가능한 기초 레시피 실행 (다회 연속 제작 지원)"""
     craftable_data = run_cli_cmd(cli_path, "get_craftable_items", data_dir=data_dir)
     items = craftable_data.get("items", []) if isinstance(craftable_data, dict) else []
 
-    # 제작 가능하고 키워드가 매칭되는 레시피 탐색
-    for it in items:
-        if not it.get("Craftable"):
-            continue
-        dname = it.get("DisplayName", "")
-        if any(kw in dname for kw in keywords):
-            print(f"    [연계 제작] 수련용 아이템 제작 시도: {dname}...")
-            res = run_cli_cmd(cli_path, "execute_crafting", {"displayName": dname}, data_dir=data_dir)
-            if isinstance(res, dict) and not res.get("error"):
-                session_stats["crafted"][dname] = session_stats["crafted"].get(dname, 0) + 1
-                print(f"    [+] {dname} 제작 성공 및 수령 완료")
-                time.sleep(1.0)
-                return True
-            else:
-                print(f"    [-] 제작 실패: {res}")
+    crafted_total = 0
+    for _ in range(max_crafts):
+        matched_item = None
+        for it in items:
+            if not it.get("Craftable"):
+                continue
+            dname = it.get("DisplayName", "")
+            # 저티어 100% 성공률 제작 우선: S/SS 상위 변형 제외하고 매칭
+            if any(kw == dname or (kw in dname and not dname.endswith("SS") and not dname.endswith("S")) for kw in keywords):
+                matched_item = dname
                 break
 
-    return False
+        if not matched_item:
+            break
+
+        print(f"    [연계 제작] 수련용 아이템 제작 시도 ({crafted_total + 1}/{max_crafts}): {matched_item}...")
+        res = run_cli_cmd(cli_path, "execute_crafting", {"displayName": matched_item}, data_dir=data_dir)
+        if isinstance(res, dict) and not res.get("error"):
+            session_stats["crafted"][matched_item] = session_stats["crafted"].get(matched_item, 0) + 1
+            crafted_total += 1
+            print(f"    [+] {matched_item} 제작 성공 및 수령 완료")
+            time.sleep(1.0)
+            # 재료 소모 상태 반영을 위해 목록 재조회
+            craftable_data = run_cli_cmd(cli_path, "get_craftable_items", data_dir=data_dir)
+            items = craftable_data.get("items", []) if isinstance(craftable_data, dict) else []
+        else:
+            print(f"    [-] 제작 실패: {res}")
+            break
+
+    return crafted_total > 0
 
 
-def execute_sub_gathering(cli_path, data_dir, raw_materials, session_stats, max_duration=120):
-    """가공 유휴 시간 동안 1차 원자재 안전 채집"""
+def execute_sub_gathering(cli_path, data_dir, raw_materials, session_stats, proxy_map=None, max_duration=120):
+    """가공 유휴 시간 동안 1차 원자재 안전 채집 (프록시 무한 채집 최적화 연계)"""
+    if proxy_map is None:
+        proxy_map = {}
     gatherable = run_cli_cmd(cli_path, "get_gatherable_items", data_dir=data_dir)
     g_items = gatherable.get("items", []) if isinstance(gatherable, dict) else []
     valid_g = {g.get("DisplayName"): g for g in g_items if g.get("ToolOk", True)}
 
     target_mat = None
+    is_proxy = False
+    chosen_raw = None
+
     for m in raw_materials:
+        # 1. 프록시 아이템 우선 탐색 (확률 드롭 부산물로 무한 채집 유도)
+        proxies = proxy_map.get(m, [])
+        for p in proxies:
+            if p in valid_g:
+                target_mat = p
+                is_proxy = True
+                chosen_raw = m
+                break
+        if target_mat:
+            break
+        # 2. 프록시 불가 시 일반 원자재 탐색
         if m in valid_g:
             target_mat = m
+            chosen_raw = m
             break
 
     if not target_mat:
         return 0
 
-    print(f"    [보충 채집] 대기 시간 활용 채집 시작: [{target_mat}] (최대 {max_duration}초)...")
+    if is_proxy:
+        print(f"    [보충 채집: 프록시 최적화] '{chosen_raw}' 고속 수급을 위한 무한 채집 타겟 [{target_mat}] 시작 (최대 {max_duration}초)...")
+    else:
+        print(f"    [보충 채집] 대기 시간 활용 채집 시작: [{target_mat}] (최대 {max_duration}초)...")
     
     # 백그라운드 채집 스레드 시작
     gather_thread = threading.Thread(
@@ -343,6 +431,7 @@ def run_life_leveling_loop(char_name, server_name, cli_path, data_dir, focus_ski
     altering_targets = preset["altering_targets"]
     raw_materials = preset["raw_materials"]
     crafting_keywords = preset["crafting_keywords"]
+    proxy_map = preset.get("proxy_gatherings", {})
 
     print("=" * 70)
     print(f"=== 마비노기 모바일 1시간 생활 스킬 집중 육성 루프 가동 ===")
@@ -350,6 +439,7 @@ def run_life_leveling_loop(char_name, server_name, cli_path, data_dir, focus_ski
     print(f"* 집중 육성 분야: [{focus_skill}]")
     print(f"* 최단 시간 우선 가공물: {altering_targets}")
     print(f"* 연계 채집 원자재: {raw_materials}")
+    print(f"* 연계 제작 키워드: {crafting_keywords[:5]}...")
     print(f"* 총 진행 시간: {duration_minutes}분 (약 {duration_minutes * 60}초)")
     print("=" * 70)
 
@@ -376,11 +466,11 @@ def run_life_leveling_loop(char_name, server_name, cli_path, data_dir, focus_ski
         # 2. 빈 슬롯에 최단시간 가공물 등록
         register_shortest_altering(cli_path, data_dir, altering_targets, session_stats)
 
-        # 3. 연계 제작 실행 (가능한 경우)
-        execute_linked_crafting(cli_path, data_dir, crafting_keywords, session_stats)
+        # 3. 연계 제작 실행 (다회 연속 제작)
+        execute_linked_crafting(cli_path, data_dir, crafting_keywords, session_stats, max_crafts=3)
 
-        # 4. 가공 대기 시간 동안 원자재 보충 채집
-        execute_sub_gathering(cli_path, data_dir, raw_materials, session_stats, max_duration=90)
+        # 4. 가공 대기 시간 동안 원자재 보충 채집 (프록시 무한 채집 최적화)
+        execute_sub_gathering(cli_path, data_dir, raw_materials, session_stats, proxy_map=proxy_map, max_duration=90)
 
         # 5. 안전 대기 및 루프 간격 조정
         time.sleep(2.0)
@@ -460,7 +550,7 @@ def main():
     cli_path = resolve_cli_path(args.cli_path, data_dir)
 
     # 사전 조건 점검
-    ok = check_preconditions(cli_path, data_dir)
+    ok = check_preconditions(cli_path, data_dir, auto_collect=(not args.check_only))
     if not ok:
         sys.exit(1)
 
