@@ -39,6 +39,7 @@
 * **재고 목표치 관리 (`target_*.md`)**: 관리 대상 아이템의 목표치를 마크다운 테이블로 관리합니다.
   * **채집 재고 목표치 (`target_gathering.md`)**: 채집물 목표 수량 관리
   * **가공 재고 목표치 (`target_altering.md`)**: 가공 결과물 목표 수량 관리
+* **대체/선행 채집 규칙 (`alternative.md`)**: 특정 채집 대상(위치/오브젝트)으로 유도하기 위해 목표 아이템 채집 전 선행 채집해야 하는 순서를 마크다운 테이블로 관리합니다 (`목표 아이템 | 채집 순서 | 비고`). `execute_gathering.py` 및 `calculate_stock.py`에서 동적으로 읽어 적용합니다.
 * **레시피 관리 (`recipe_*.md`)**: 시설별 레시피 및 필요 재료 정보를 마크다운 테이블 형태로 관리합니다.
   * **가공 레시피 (`recipe_altering.md`)**: 가공 시설별 결과물, 필요 재료 및 생산 수량 관리 (일괄 가공 연동)
   * **제작 레시피 (`recipe_crafting.md`)**: 제작 시설별 레시피 및 필요 재료 관리 *(일반 제작 명령 시 참고용)*
@@ -72,6 +73,7 @@
 | `characters/(서버명)_bank_all.csv` | 계정 내 동일 서버 캐릭터들이 공유하는 공용 보관함 아이템 목록 | CSV |
 | `characters/(서버명)_(캐릭터명)_quest.md` | 해당 캐릭터의 퀘스트 및 일일/주간 미션 진행 상태 | Markdown |
 | `target_gathering.md` | 채집 아이템별 재고 목표치 설정 문서 | Markdown |
+| `alternative.md` | 대체/선행 채집 순서 규칙 테이블 (동적 로드) | Markdown |
 | `target_altering.md` | 가공 결과물별 재고 목표치 설정 문서 | Markdown |
 | `recipe_altering.md` | 가공 시설별 레시피 및 필요 재료 정보 문서 (일괄 가공 연동) | Markdown |
 | `recipe_crafting.md` | 제작 시설별 레시피 및 필요 재료 정보 문서 (일반 제작 참고용) | Markdown |

@@ -68,10 +68,14 @@
   * `--current-char` *(선택)*: 기준 캐릭터명 (기본값: `Saki` 또는 `data/environments.json`의 `activeCharacter`)
   * `--server` *(선택)*: 서버명 (기본값: `던컨` 또는 `data/environments.json`의 `defaultServer`)
   * `--target-file` *(선택)*: 목표 설정 파일 경로 (기본값: `data/target_gathering.md`)
+  * `--alternative-file` *(선택)*: 대체/선행 채집 규칙 파일 경로 (기본값: `data/alternative.md`, 분석 보고서에 적용 규칙 표기)
   * `--output-file` *(선택)*: 부족분 JSON 출력 경로 (임시 중간 결과물 기본값: `scratch/missing.json`)
   * `--threshold` *(선택)*: 타 캐릭터 보유 보류 임계값 (기본값: `10` 또는 `data/environments.json`의 `otherCharStockThreshold`)
   * `--stale-days` *(선택)*: 타 캐릭터 데이터 만료 일수 (기본값: `3.0` 또는 `data/environments.json`의 `otherCharStaleDays`)
   * `--priority` *(선택)*: 정렬 우선순위 방식 (`bottom-up` / `top-down`, 기본값: `bottom-up`)
+  * `--exclude-categories` / `--exclude-items` *(선택)*: 원본 목표 파일을 수정하지 않고 런타임에 임시 제외할 카테고리/아이템 목록 (쉼표 구분, 예: `"식재료"` 또는 `"요리 재료"`)
+  * `--priority-categories` / `--priority-items` *(선택)*: 원본 목표 파일을 수정하지 않고 런타임에 최우선으로 정렬할 카테고리/아이템 목록 (쉼표 구분, 예: `"목재"` 또는 `"목공 재료"`)
+  * `--deprioritize-categories` / `--deprioritize-items` *(선택)*: 원본 목표 파일을 수정하지 않고 런타임에 가장 낮은 우선순위(맨 뒤)로 배치할 카테고리/아이템 목록 (쉼표 구분, 예: `"식재료"` 또는 `"요리 재료"`)
 * **실행 예시**:
   ```powershell
   .venv\Scripts\python.exe scripts/calculate_stock.py --current-char Saki
@@ -82,23 +86,33 @@
 
 ### 4. `execute_gathering.py` (자동 채집 루프 및 실시간 모니터링)
 
-* **설명**: `target_gathering.md` 역순 우선순위(`BOTTOM_UP`)와 타 캐릭터 보유량(`OTHER_CHAR_STOCK_THRESHOLD`=10)을 검토하여 채집 대상을 결정하고, 생활 스킬/도구 사전 점검 및 인벤토리 무게 점검(98% 한도) 후 백그라운드 채집을 수행합니다. 목표 수량 도달 시 즉시 중단하며 완료 후 인벤토리 CSV 및 캐릭터 MD 문서를 자동 동기화합니다.
+* **설명**: `target_gathering.md` 역순 우선순위(`BOTTOM_UP`)와 타 캐릭터 보유량(`OTHER_CHAR_STOCK_THRESHOLD`=10)을 검토하여 채집 대상을 결정하고, `data/alternative.md`의 대체/선행 채집 규칙을 동적으로 읽어 선행 채집(재고 무관 각 1개 이상) 후 목표 채집을 수행합니다. 생활 스킬/도구/필수 소모품 사전 점검 및 인벤토리 무게 점검(98% 한도) 후 백그라운드 채집을 수행하며, 목표 수량 도달 시 `stop_action` 재시도 포함 안전 중단 및 완료 후 인벤토리 CSV·캐릭터 MD 자동 동기화를 수행합니다.
+  * **(대체/선행 채집 규칙 동적 적용)**: `data/alternative.md` 표에 정의된 목표 아이템(예: `상급 통나무 | 라벤더 꽃 -> 상급 통나무`) 채집 시, 선행 아이템을 현재 재고 수량과 무관하게 각 1개 이상 먼저 채집한 뒤 본 목표 채집을 실행합니다.
   * **(오래된 타 캐릭터 상태 처리)**: 타 캐릭터 데이터가 오래된 경우(`--stale-days` 초과), 채집 보류 대상에서 제외하여 실질 부족분으로 채집을 진행합니다.
+  * **(도구/소모품 부족 건너뛰기)**: 도구 미보유/파손 또는 필수 소모품 부족(예: 빈 병) 발생 시 해당 품목을 스킵하고 다음 우선순위 품목 채집을 계속합니다.
 * **사용 시점**:
   * `"재고 보충해줘"`, `"부족한거 채집해줘"`, `"양털 채집해줘"` 등의 요청 시
 * **주요 매개변수**:
   * `--char-name` *(선택)*: 채집을 수행할 캐릭터명 (기본값: `Saki`)
   * `--server` *(선택)*: 서버명 (기본값: `던컨`)
   * `--target-file` *(선택)*: 목표 파일 경로 (기본값: `data/target_gathering.md`)
+  * `--alternative-file` *(선택)*: 대체/선행 채집 규칙 파일 경로 (기본값: `data/alternative.md`)
   * `--single-item` *(선택)*: 단일 특정 품목만 채집할 경우 아이템명 (예: `"양털"`)
-  * `--single-count` *(선택)*: 단일 특정 품목의 목표 수량 (예: `100`)
+  * `--single-count` *(선택)*: 단일 특정 품목의 총 목표 수량 (예: `100`)
+  * `--single-gain` *(선택)*: 단일 특정 품목의 추가 채집 수량 (현재 재고 + 지정 수량, 예: `10`)
   * `--threshold` *(선택)*: 타 캐릭터 보류 임계값 (기본값: `10`)
   * `--stale-days` *(선택)*: 타 캐릭터 데이터 만료 일수 (기본값: `3.0`)
   * `--max-rounds` *(선택)*: 최대 채집 라운드 수 (기본값: `0`, 무제한)
+  * `--exclude-categories` / `--exclude-items` *(선택)*: 원본 목표 파일을 수정하지 않고 런타임에 임시 제외할 카테고리/아이템 목록 (쉼표 구분, 예: `"식재료"` 또는 `"요리 재료"`)
+  * `--priority-categories` / `--priority-items` *(선택)*: 원본 목표 파일을 수정하지 않고 런타임에 최우선으로 채집할 카테고리/아이템 목록 (쉼표 구분, 예: `"목재"` 또는 `"목공 재료"`)
+  * `--deprioritize-categories` / `--deprioritize-items` *(선택)*: 원본 목표 파일을 수정하지 않고 런타임에 가장 낮은 우선순위(맨 뒤)로 채집할 카테고리/아이템 목록 (쉼표 구분, 예: `"식재료"` 또는 `"요리 재료"`)
 * **실행 예시**:
   ```powershell
   .venv\Scripts\python.exe scripts/execute_gathering.py --char-name Saki
+  .venv\Scripts\python.exe scripts/execute_gathering.py --char-name 아미나 --exclude-categories "요리 재료" --priority-categories "목공 재료"
+  .venv\Scripts\python.exe scripts/execute_gathering.py --char-name 아미나 --deprioritize-categories "요리 재료"
   .venv\Scripts\python.exe scripts/execute_gathering.py --char-name 아미나 --single-item "양털" --single-count 100
+  .venv\Scripts\python.exe scripts/execute_gathering.py --char-name 아미나 --single-item "상급 통나무" --single-gain 10
   ```
 
 ---

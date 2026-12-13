@@ -11,7 +11,8 @@
 | 번호 | 문서/데이터 종류 | 대상 파일 경로 | 템플릿 링크 | 설명 |
 | :---: | :--- | :--- | :--- | :--- |
 | 1-1 | 채집 재고 목표치 | `data/target_gathering.md` | [`target_gathering.md`](./target_gathering.md) | 채집물 재고 목표 수량 관리 테이블 |
-| 1-2 | 가공 재고 목표치 | `data/target_altering.md` | [`target_altering.md`](./target_altering.md) | 가공 결과물 재고 목표 수량 및 자연어 예외 규칙 관리 문서 |
+| 1-2 | 대체/선행 채집 규칙 | `data/alternative.md` | [`alternative.md`](./alternative.md) | 특정 채집 대상 유도를 위한 선행·순차 채집 규칙 테이블 |
+| 1-3 | 가공 재고 목표치 | `data/target_altering.md` | [`target_altering.md`](./target_altering.md) | 가공 결과물 재고 목표 수량 및 자연어 예외 규칙 관리 문서 |
 | 2 | 캐릭터 요약 색인 | `data/characters/README.md` | [`characters_summary.md`](./characters_summary.md) | 계정 내 전체 캐릭터 스탯/레벨 요약 색인 |
 
 | 3 | 개별 캐릭터 상세 정보 | `data/characters/(서버)_(캐릭터).md` | [`character_detail.md`](./character_detail.md) | 캐릭터 상세 스탯, 점수, 무게 및 연관 파일 갱신 시각 |

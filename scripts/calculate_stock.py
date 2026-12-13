@@ -26,7 +26,7 @@ import sys
 
 
 def parse_targets(target_file_path):
-    """target.md 또는 대상 파일에서 아이템명 및 목표 수량 추출"""
+    """target.md 또는 대상 파일에서 카테고리, 아이템명 및 목표 수량 추출"""
     targets = []
     if not os.path.exists(target_file_path):
         return targets
@@ -38,11 +38,139 @@ def parse_targets(target_file_path):
                 parts = [p.strip() for p in line.split("|") if p.strip()]
                 # | 분류 | 아이템명 | 목표 수량 |
                 if len(parts) >= 3 and parts[2].isdigit():
-                    targets.append((parts[1], int(parts[2])))
+                    targets.append((parts[0], parts[1], int(parts[2])))
                 # | 아이템명 | 목표 수량 |
                 elif len(parts) == 2 and parts[1].isdigit():
-                    targets.append((parts[0], int(parts[1])))
+                    targets.append(("", parts[0], int(parts[1])))
     return targets
+
+
+def parse_alternative_rules(alt_file_path):
+    """data/alternative.md의 마크다운 표에서 대체/선행 채집 규칙을 동적으로 파싱"""
+    rules = {}
+    if not alt_file_path or not os.path.exists(alt_file_path):
+        return rules
+
+    header_keywords = {"목표 아이템", "목표아이템", "대상 아이템", "아이템명", "target", "item"}
+
+    with open(alt_file_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or "|" not in line:
+                continue
+
+            parts = [p.strip() for p in line.split("|")]
+            if parts and parts[0] == "":
+                parts = parts[1:]
+            if parts and parts[-1] == "":
+                parts = parts[:-1]
+            if len(parts) < 2:
+                continue
+
+            if all(re.fullmatch(r"[:\-\s]+", p) for p in parts if p):
+                continue
+            if parts[0].strip().lower() in header_keywords:
+                continue
+
+            target_name = parts[0].strip()
+            seq_str = parts[1].strip()
+            if not target_name or not seq_str:
+                continue
+
+            steps = [s.strip() for s in re.split(r"->|→", seq_str) if s.strip()]
+            if not steps:
+                continue
+
+            if len(steps) == 1:
+                if steps[0] == target_name:
+                    continue
+                prerequisites = []
+                final_item = steps[0]
+            else:
+                prerequisites = steps[:-1]
+                final_item = steps[-1]
+
+            rules[target_name] = {
+                "steps": steps,
+                "prerequisites": prerequisites,
+                "final_item": final_item,
+                "raw": " -> ".join(steps),
+            }
+
+    return rules
+
+
+def normalize_category_alias(cat_str):
+    """사용자 친화적 카테고리 별칭(예: 요리 재료 -> 식재료, 목공 재료 -> 목재) 정규화"""
+    s = cat_str.strip()
+    alias_map = {
+        "요리": "식재료",
+        "요리재료": "식재료",
+        "요리 재료": "식재료",
+        "식자재": "식재료",
+        "목공": "목재",
+        "목공재료": "목재",
+        "목공 재료": "목재",
+        "나무": "목재",
+        "대장": "금속",
+        "광석": "금속",
+        "금속 재료": "금속",
+        "방직": "옷감",
+        "천": "옷감",
+        "옷감 재료": "옷감",
+        "약품": "공통",
+        "허브": "공통",
+    }
+    return alias_map.get(s, s)
+
+
+def apply_target_filters(
+    targets,
+    priority_order="bottom-up",
+    exclude_categories=None,
+    exclude_items=None,
+    priority_categories=None,
+    priority_items=None,
+    deprioritize_categories=None,
+    deprioritize_items=None,
+):
+    """
+    목표 목록에 대해 기본 정렬(bottom-up / top-down) 후,
+    특정 카테고리/아이템 제외 및 우선순위 최상단/최하단 배치 로직을 적용하여 (item_name, target_cnt) 리스트 반환
+    """
+    excl_cats = {normalize_category_alias(c) for c in (exclude_categories or []) if c.strip()}
+    excl_items = {i.strip() for i in (exclude_items or []) if i.strip()}
+    prio_cats = [normalize_category_alias(c) for c in (priority_categories or []) if c.strip()]
+    prio_items = [i.strip() for i in (priority_items or []) if i.strip()]
+    low_cats = [normalize_category_alias(c) for c in (deprioritize_categories or []) if c.strip()]
+    low_items = [i.strip() for i in (deprioritize_items or []) if i.strip()]
+
+    # 1. 제외 필터링
+    filtered = []
+    for cat, name, cnt in targets:
+        norm_cat = normalize_category_alias(cat)
+        if norm_cat in excl_cats or cat in excl_cats or name in excl_items:
+            continue
+        filtered.append((norm_cat, name, cnt))
+
+    # 2. 기본 우선순위 정렬 (bottom-up이면 역순)
+    ordered = list(reversed(filtered)) if priority_order == "bottom-up" else list(filtered)
+
+    # 3. 최우선(앞쪽) 및 후순위(뒤쪽) 아이템/카테고리 재배치 (내부 상대 순서는 유지)
+    if prio_items or prio_cats or low_items or low_cats:
+        high_prio = []
+        normal_prio = []
+        low_prio = []
+        for cat, name, cnt in ordered:
+            if name in prio_items or cat in prio_cats:
+                high_prio.append((cat, name, cnt))
+            elif name in low_items or cat in low_cats:
+                low_prio.append((cat, name, cnt))
+            else:
+                normal_prio.append((cat, name, cnt))
+        ordered = high_prio + normal_prio + low_prio
+
+    return [(name, cnt) for _, name, cnt in ordered]
 
 
 def get_character_update_info(data_dir, server_name, char_name):
@@ -158,10 +286,29 @@ def load_character_stocks(data_dir, server_name):
     return character_stocks, bank_all_stock
 
 
-def calculate_shortage(current_char, server_name, data_dir, target_file, output_file, threshold, priority_order, stale_days=3.0):
+def calculate_shortage(
+    current_char,
+    server_name,
+    data_dir,
+    target_file,
+    output_file,
+    threshold,
+    priority_order,
+    stale_days=3.0,
+    alternative_file=None,
+    exclude_categories=None,
+    exclude_items=None,
+    priority_categories=None,
+    priority_items=None,
+    deprioritize_categories=None,
+    deprioritize_items=None,
+):
     targets = parse_targets(target_file)
     if not targets:
         print(f"[경고] 목표 파일({target_file})에서 유효한 목표 항목을 찾지 못했습니다.", file=sys.stderr)
+
+    alt_file_path = alternative_file or os.path.join(data_dir, "alternative.md")
+    alt_rules = parse_alternative_rules(alt_file_path)
 
     char_stocks, bank_all_stock = load_character_stocks(data_dir, server_name)
 
@@ -200,8 +347,17 @@ def calculate_shortage(current_char, server_name, data_dir, target_file, output_
     missing = {}
     report_rows = []
 
-    # Priority sorting
-    ordered_targets = list(reversed(targets)) if priority_order == "bottom-up" else list(targets)
+    # Priority sorting & temporary filtering
+    ordered_targets = apply_target_filters(
+        targets,
+        priority_order=priority_order,
+        exclude_categories=exclude_categories,
+        exclude_items=exclude_items,
+        priority_categories=priority_categories,
+        priority_items=priority_items,
+        deprioritize_categories=deprioritize_categories,
+        deprioritize_items=deprioritize_items,
+    )
 
     for item_name, target_cnt in ordered_targets:
         # Total held by current character (inventory + personal bank + shared bank)
@@ -282,7 +438,9 @@ def calculate_shortage(current_char, server_name, data_dir, target_file, output_
     if gather_needed:
         print(f"[!] 즉시 채집 필요 품목 ({len(gather_needed)}건):")
         for g in gather_needed:
-            print(f"  - {g['item']}: {g['deficit']}개 필요 (현재 {g['current']}/{g['target']})")
+            rule = alt_rules.get(g["item"])
+            rule_note = f" [채집 순서: {rule['raw']}]" if rule else ""
+            print(f"  - {g['item']}: {g['deficit']}개 필요 (현재 {g['current']}/{g['target']}){rule_note}")
     else:
         print("[+] 모든 품목이 목표치를 달성했거나 타 캐릭터 보관 중으로 채집이 필요하지 않습니다.")
 
@@ -317,10 +475,17 @@ def main():
     parser.add_argument("--server", default=default_server, help=f"서버명 (기본값: {default_server})")
     parser.add_argument("--data-dir", default=default_data_dir, help="data 디렉토리 경로")
     parser.add_argument("--target-file", default=None, help="목표치 마크다운 파일 경로 (기본값: data/target_gathering.md)")
+    parser.add_argument("--alternative-file", default=None, help="대체/선행 채집 규칙 파일 경로 (기본값: data/alternative.md)")
     parser.add_argument("--output-file", default=None, help="부족분 JSON 저장 경로 (임시 계산 결과는 기본값: scratch/missing.json)")
     parser.add_argument("--threshold", type=int, default=default_threshold, help=f"타 캐릭터 보유 보류 임계값 (기본값: {default_threshold})")
     parser.add_argument("--stale-days", type=float, default=default_stale_days, help=f"타 캐릭터 데이터 만료 일수 (기본값: {default_stale_days}일)")
     parser.add_argument("--priority", choices=["bottom-up", "top-down"], default=default_priority, help=f"우선순위 정렬 방식 (기본값: {default_priority})")
+    parser.add_argument("--exclude-categories", default="", help="임시 제외할 카테고리 목록 (쉼표 구분, 예: '식재료' 또는 '요리 재료')")
+    parser.add_argument("--exclude-items", default="", help="임시 제외할 아이템명 목록 (쉼표 구분)")
+    parser.add_argument("--priority-categories", default="", help="우선 채집할 카테고리 목록 (쉼표 구분, 예: '목재' 또는 '목공 재료')")
+    parser.add_argument("--priority-items", default="", help="우선 채집할 아이템명 목록 (쉼표 구분)")
+    parser.add_argument("--deprioritize-categories", default="", help="가장 후순위로 미룰 카테고리 목록 (쉼표 구분, 예: '식재료' 또는 '요리 재료')")
+    parser.add_argument("--deprioritize-items", default="", help="가장 후순위로 미룰 아이템명 목록 (쉼표 구분)")
 
     args = parser.parse_args()
     data_dir = os.path.abspath(args.data_dir)
@@ -331,6 +496,14 @@ def main():
         target_file = gathering_target if os.path.exists(gathering_target) else os.path.join(data_dir, "target.md")
     scratch_dir = os.path.abspath(os.path.join(data_dir, "..", "scratch"))
     output_file = args.output_file or os.path.join(scratch_dir, "missing.json")
+    alternative_file = args.alternative_file or os.path.join(data_dir, "alternative.md")
+
+    excl_cats = [c.strip() for c in args.exclude_categories.split(",") if c.strip()]
+    excl_items = [i.strip() for i in args.exclude_items.split(",") if i.strip()]
+    prio_cats = [c.strip() for c in args.priority_categories.split(",") if c.strip()]
+    prio_items = [i.strip() for i in args.priority_items.split(",") if i.strip()]
+    low_cats = [c.strip() for c in args.deprioritize_categories.split(",") if c.strip()]
+    low_items = [i.strip() for i in args.deprioritize_items.split(",") if i.strip()]
 
     calculate_shortage(
         current_char=args.current_char,
@@ -340,7 +513,14 @@ def main():
         output_file=output_file,
         threshold=args.threshold,
         priority_order=args.priority,
-        stale_days=args.stale_days
+        stale_days=args.stale_days,
+        alternative_file=alternative_file,
+        exclude_categories=excl_cats,
+        exclude_items=excl_items,
+        priority_categories=prio_cats,
+        priority_items=prio_items,
+        deprioritize_categories=low_cats,
+        deprioritize_items=low_items,
     )
 
 
